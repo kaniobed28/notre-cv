@@ -258,7 +258,7 @@ class CVService {
   }
 
   // Auto-save functionality
-  queueAutoSave(userId, cvId, updates, validate = true) {
+  queueAutoSave(userId, cvId, updates, validate = false) {
     return new Promise((resolve, reject) => {
       // Cancel existing timer for this CV
       this.cancelAutoSave(cvId);

@@ -54,7 +54,7 @@ const CVEditor = () => {
       setUnsavedChanges(true);
       
       // The useCV hook now handles immediate local updates by default
-      await updateCV(updates, { autoSave: true });
+      await updateCV(updates, { autoSave: true, validate: false });
     } catch (error) {
       console.error('Error updating CV:', error);
       // Error is already handled by the useCV hook

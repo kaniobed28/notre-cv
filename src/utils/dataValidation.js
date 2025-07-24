@@ -21,11 +21,12 @@ export class ValidationError extends Error {
 export const validatePersonalInfo = (personalInfo) => {
   const errors = [];
 
-  if (!personalInfo.fullName || personalInfo.fullName.trim().length < 2) {
+  // Only validate if fields are not empty (allow empty fields during editing)
+  if (personalInfo.fullName && personalInfo.fullName.trim().length > 0 && personalInfo.fullName.trim().length < 2) {
     errors.push(new ValidationError('Full name must be at least 2 characters long', 'fullName', 'INVALID_NAME'));
   }
 
-  if (!personalInfo.email || !isValidEmail(personalInfo.email)) {
+  if (personalInfo.email && personalInfo.email.trim().length > 0 && !isValidEmail(personalInfo.email)) {
     errors.push(new ValidationError('Please enter a valid email address', 'email', 'INVALID_EMAIL'));
   }
 
@@ -55,15 +56,16 @@ export const validatePersonalInfo = (personalInfo) => {
 export const validateWorkExperience = (workExp) => {
   const errors = [];
 
-  if (!workExp.jobTitle || workExp.jobTitle.trim().length < 2) {
-    errors.push(new ValidationError('Job title is required and must be at least 2 characters', 'jobTitle', 'INVALID_JOB_TITLE'));
+  // Only validate if fields are not empty (allow empty fields during editing)
+  if (workExp.jobTitle && workExp.jobTitle.trim().length > 0 && workExp.jobTitle.trim().length < 2) {
+    errors.push(new ValidationError('Job title must be at least 2 characters', 'jobTitle', 'INVALID_JOB_TITLE'));
   }
 
-  if (!workExp.company || workExp.company.trim().length < 2) {
-    errors.push(new ValidationError('Company name is required and must be at least 2 characters', 'company', 'INVALID_COMPANY'));
+  if (workExp.company && workExp.company.trim().length > 0 && workExp.company.trim().length < 2) {
+    errors.push(new ValidationError('Company name must be at least 2 characters', 'company', 'INVALID_COMPANY'));
   }
 
-  if (!workExp.startDate || !isValidDate(workExp.startDate)) {
+  if (workExp.startDate && !isValidDate(workExp.startDate)) {
     errors.push(new ValidationError('Please enter a valid start date', 'startDate', 'INVALID_START_DATE'));
   }
 
@@ -97,19 +99,20 @@ export const validateWorkExperience = (workExp) => {
 export const validateEducation = (education) => {
   const errors = [];
 
-  if (!education.institution || education.institution.trim().length < 2) {
-    errors.push(new ValidationError('Institution name is required and must be at least 2 characters', 'institution', 'INVALID_INSTITUTION'));
+  // Only validate if fields are not empty (allow empty fields during editing)
+  if (education.institution && education.institution.trim().length > 0 && education.institution.trim().length < 2) {
+    errors.push(new ValidationError('Institution name must be at least 2 characters', 'institution', 'INVALID_INSTITUTION'));
   }
 
-  if (!education.degree || education.degree.trim().length < 2) {
-    errors.push(new ValidationError('Degree is required and must be at least 2 characters', 'degree', 'INVALID_DEGREE'));
+  if (education.degree && education.degree.trim().length > 0 && education.degree.trim().length < 2) {
+    errors.push(new ValidationError('Degree must be at least 2 characters', 'degree', 'INVALID_DEGREE'));
   }
 
-  if (!education.fieldOfStudy || education.fieldOfStudy.trim().length < 2) {
-    errors.push(new ValidationError('Field of study is required and must be at least 2 characters', 'fieldOfStudy', 'INVALID_FIELD_OF_STUDY'));
+  if (education.fieldOfStudy && education.fieldOfStudy.trim().length > 0 && education.fieldOfStudy.trim().length < 2) {
+    errors.push(new ValidationError('Field of study must be at least 2 characters', 'fieldOfStudy', 'INVALID_FIELD_OF_STUDY'));
   }
 
-  if (!education.graduationDate || !isValidDate(education.graduationDate)) {
+  if (education.graduationDate && !isValidDate(education.graduationDate)) {
     errors.push(new ValidationError('Please enter a valid graduation date', 'graduationDate', 'INVALID_GRADUATION_DATE'));
   }
 
@@ -124,15 +127,13 @@ export const validateEducation = (education) => {
 export const validateSkill = (skill) => {
   const errors = [];
 
-  if (!skill.name || skill.name.trim().length < 1) {
-    errors.push(new ValidationError('Skill name is required', 'name', 'INVALID_SKILL_NAME'));
-  }
-
-  if (skill.name && skill.name.length > 50) {
+  // Only validate if skill name is provided and not empty
+  if (skill.name && skill.name.trim().length > 0 && skill.name.length > 50) {
     errors.push(new ValidationError('Skill name must be less than 50 characters', 'name', 'SKILL_NAME_TOO_LONG'));
   }
 
-  if (!skill.proficiency || !Object.values(ProficiencyLevel).includes(skill.proficiency)) {
+  // Only validate proficiency if skill has a name
+  if (skill.name && skill.name.trim().length > 0 && skill.proficiency && !Object.values(ProficiencyLevel).includes(skill.proficiency)) {
     errors.push(new ValidationError('Please select a valid proficiency level', 'proficiency', 'INVALID_PROFICIENCY'));
   }
 
@@ -142,17 +143,12 @@ export const validateSkill = (skill) => {
 export const validateSkillCategory = (category) => {
   const errors = [];
 
-  if (!category.name || category.name.trim().length < 1) {
-    errors.push(new ValidationError('Category name is required', 'name', 'INVALID_CATEGORY_NAME'));
-  }
-
-  if (category.name && category.name.length > 50) {
+  // Only validate if category name is provided and not empty
+  if (category.name && category.name.trim().length > 0 && category.name.length > 50) {
     errors.push(new ValidationError('Category name must be less than 50 characters', 'name', 'CATEGORY_NAME_TOO_LONG'));
   }
 
-  if (!category.skills || category.skills.length === 0) {
-    errors.push(new ValidationError('At least one skill is required per category', 'skills', 'NO_SKILLS_IN_CATEGORY'));
-  }
+  // Allow empty skills during editing - only validate if skills exist and have content
 
   // Validate each skill in the category
   if (category.skills) {
