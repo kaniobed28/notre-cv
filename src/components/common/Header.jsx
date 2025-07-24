@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuthOperations } from '../../hooks/useAuth';
 import { ROUTES } from '../../utils/constants';
+import ConnectionStatus from './ConnectionStatus';
 
 const Header = () => {
   const navigate = useNavigate();
@@ -54,6 +55,9 @@ const Header = () => {
             Dashboard
           </Link>
         </nav>
+
+        {/* Connection Status */}
+        <ConnectionStatus className="header-connection-status" />
 
         {/* User Menu */}
         <div className="header-user">

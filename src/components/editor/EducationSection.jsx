@@ -1,7 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
-import { yupResolver } from '@hookform/resolvers/yup';
-import { educationSchema } from '../../utils/validation';
 import { formatDateForInput, parseDateFromInput } from '../../utils/dateHelpers';
 import { createEducation } from '../../types';
 
@@ -14,7 +12,8 @@ const EducationSection = ({ section, onUpdate, isActive }) => {
     handleSubmit,
     formState: { errors },
     setValue,
-    watch
+    watch,
+    reset
   } = useForm({
     defaultValues: {
       education: section.data && section.data.length > 0 
@@ -30,6 +29,14 @@ const EducationSection = ({ section, onUpdate, isActive }) => {
   });
 
   const watchedEducation = watch('education');
+
+  // Reset form when section data changes
+  useEffect(() => {
+    const education = section.data && section.data.length > 0 
+      ? section.data 
+      : [createEducation()];
+    reset({ education });
+  }, [section.data, reset]);
 
   // Handle form changes and auto-update
   const handleUpdate = (data) => {
@@ -222,9 +229,10 @@ const EducationSection = ({ section, onUpdate, isActive }) => {
                         <input
                           type="month"
                           className={`form-input ${errors.education?.[index]?.graduationDate ? 'error' : ''}`}
-                          {...register(`education.${index}.graduationDate`)}
+                          value={formatDateForInput(education.graduationDate) || ''}
                           onChange={(e) => {
-                            setValue(`education.${index}.graduationDate`, parseDateFromInput(e.target.value));
+                            const newDate = parseDateFromInput(e.target.value);
+                            setValue(`education.${index}.graduationDate`, newDate);
                             handleUpdate({ education: watchedEducation });
                           }}
                         />

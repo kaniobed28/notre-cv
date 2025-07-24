@@ -1,10 +1,12 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { cvService } from '../services/cvService';
+import { useOffline } from './useOffline';
 
 // Custom hook for CV operations
 export const useCV = (cvId = null) => {
   const { user } = useAuth();
+  const { isOnline, getAllOfflineCVs } = useOffline();
   const [cv, setCV] = useState(null);
   const [cvs, setCVs] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -67,7 +69,43 @@ export const useCV = (cvId = null) => {
       setLoading(true);
       setError(null);
       
-      const allCVs = await cvService.getAllCVs(user.uid, options);
+      let allCVs = [];
+      
+      try {
+        // Try to get CVs from server
+        allCVs = await cvService.getAllCVs(user.uid, options);
+      } catch (error) {
+        // If network error, fall back to offline CVs
+        if (error.message.includes('network') || error.message.includes('offline')) {
+          console.warn('Loading offline CVs due to network error');
+          const offlineCVs = getAllOfflineCVs(user.uid);
+          allCVs = Object.values(offlineCVs);
+        } else {
+          throw error;
+        }
+      }
+      
+      // If offline or has offline data, merge with offline CVs
+      if (!isOnline) {
+        const offlineCVs = getAllOfflineCVs(user.uid);
+        const offlineCVsArray = Object.values(offlineCVs);
+        
+        // Merge online and offline CVs, prioritizing offline versions
+        const mergedCVs = [...allCVs];
+        offlineCVsArray.forEach(offlineCV => {
+          const existingIndex = mergedCVs.findIndex(cv => cv.id === offlineCV.id);
+          if (existingIndex >= 0) {
+            // Replace with offline version (more recent)
+            mergedCVs[existingIndex] = offlineCV;
+          } else {
+            // Add new offline CV
+            mergedCVs.push(offlineCV);
+          }
+        });
+        
+        allCVs = mergedCVs;
+      }
+      
       setCVs(allCVs);
       return allCVs;
     } catch (error) {
@@ -76,9 +114,9 @@ export const useCV = (cvId = null) => {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, isOnline, getAllOfflineCVs]);
 
-  // Update CV
+  // Update CV with immediate local state update for real-time preview
   const updateCV = useCallback(async (updates, options = {}) => {
     if (!user || !cvId) {
       throw new Error('User not authenticated or CV ID not provided');
@@ -87,16 +125,21 @@ export const useCV = (cvId = null) => {
     try {
       setError(null);
       
-      const result = await cvService.updateCV(user.uid, cvId, updates, options);
-      
-      // Update local state if not auto-saving
-      if (!options.autoSave) {
+      // Update local state immediately for real-time preview
+      if (options.immediate !== false) {
         setCV(prevCV => prevCV ? { ...prevCV, ...updates } : null);
       }
+      
+      const result = await cvService.updateCV(user.uid, cvId, updates, options);
       
       return result;
     } catch (error) {
       setError(error.message);
+      // Revert local changes on error if immediate update was applied
+      if (options.immediate !== false) {
+        // Reload CV from server to revert changes
+        loadCV(cvId).catch(console.error);
+      }
       throw error;
     }
   }, [user, cvId]);
@@ -107,6 +150,9 @@ export const useCV = (cvId = null) => {
 
     try {
       setAutoSaveStatus({ isPending: true });
+      
+      // Update local state immediately for real-time preview
+      setCV(prevCV => prevCV ? { ...prevCV, ...updates } : null);
       
       const result = await cvService.updateCV(user.uid, cvId, updates, { 
         autoSave: true, 

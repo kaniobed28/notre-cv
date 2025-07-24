@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { ProficiencyLevel, createSkillCategory, createSkill } from '../../types';
 
@@ -11,7 +11,8 @@ const SkillsSection = ({ section, onUpdate, isActive }) => {
     handleSubmit,
     formState: { errors },
     setValue,
-    watch
+    watch,
+    reset
   } = useForm({
     defaultValues: {
       categories: section.data?.categories && section.data.categories.length > 0 
@@ -27,6 +28,14 @@ const SkillsSection = ({ section, onUpdate, isActive }) => {
   });
 
   const watchedCategories = watch('categories');
+
+  // Reset form when section data changes
+  useEffect(() => {
+    const categories = section.data?.categories && section.data.categories.length > 0 
+      ? section.data.categories 
+      : [createSkillCategory({ name: 'Technical Skills', skills: [createSkill()] })];
+    reset({ categories });
+  }, [section.data, reset]);
 
   // Handle form changes and auto-update
   const handleUpdate = (data) => {

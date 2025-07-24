@@ -1,7 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
-import { yupResolver } from '@hookform/resolvers/yup';
-import { workExperienceSchema } from '../../utils/validation';
 import { formatDateForInput, parseDateFromInput } from '../../utils/dateHelpers';
 import { createWorkExperience } from '../../types';
 
@@ -14,7 +12,8 @@ const WorkExperienceSection = ({ section, onUpdate, isActive }) => {
     handleSubmit,
     formState: { errors },
     setValue,
-    watch
+    watch,
+    reset
   } = useForm({
     defaultValues: {
       experiences: section.data && section.data.length > 0 
@@ -30,6 +29,14 @@ const WorkExperienceSection = ({ section, onUpdate, isActive }) => {
   });
 
   const watchedExperiences = watch('experiences');
+
+  // Reset form when section data changes
+  useEffect(() => {
+    const experiences = section.data && section.data.length > 0 
+      ? section.data 
+      : [createWorkExperience()];
+    reset({ experiences });
+  }, [section.data, reset]);
 
   // Handle form changes and auto-update
   const handleUpdate = (data) => {
@@ -227,9 +234,10 @@ const WorkExperienceSection = ({ section, onUpdate, isActive }) => {
                         <input
                           type="month"
                           className={`form-input ${errors.experiences?.[index]?.startDate ? 'error' : ''}`}
-                          {...register(`experiences.${index}.startDate`)}
+                          value={formatDateForInput(experience.startDate) || ''}
                           onChange={(e) => {
-                            setValue(`experiences.${index}.startDate`, parseDateFromInput(e.target.value));
+                            const newDate = parseDateFromInput(e.target.value);
+                            setValue(`experiences.${index}.startDate`, newDate);
                             handleUpdate({ experiences: watchedExperiences });
                           }}
                         />
@@ -243,10 +251,11 @@ const WorkExperienceSection = ({ section, onUpdate, isActive }) => {
                         <input
                           type="month"
                           className={`form-input ${errors.experiences?.[index]?.endDate ? 'error' : ''}`}
+                          value={experience.isCurrent ? '' : (formatDateForInput(experience.endDate) || '')}
                           disabled={experience.isCurrent}
-                          {...register(`experiences.${index}.endDate`)}
                           onChange={(e) => {
-                            setValue(`experiences.${index}.endDate`, parseDateFromInput(e.target.value));
+                            const newDate = parseDateFromInput(e.target.value);
+                            setValue(`experiences.${index}.endDate`, newDate);
                             handleUpdate({ experiences: watchedExperiences });
                           }}
                         />

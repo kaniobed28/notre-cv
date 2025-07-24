@@ -1,7 +1,5 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
-import { yupResolver } from '@hookform/resolvers/yup';
-import { personalInfoSchema } from '../../utils/validation';
 import { useAuthOperations } from '../../hooks/useAuth';
 import { storageService } from '../../services/firebase/storage';
 import LoadingSpinner from '../common/LoadingSpinner';
@@ -18,9 +16,9 @@ const PersonalInfoSection = ({ personalInfo, onUpdate, isActive, onSelect }) => 
     formState: { errors },
     setValue,
     watch,
-    trigger
+    trigger,
+    reset
   } = useForm({
-    resolver: yupResolver(personalInfoSchema),
     defaultValues: personalInfo || {
       fullName: '',
       email: '',
@@ -36,19 +34,26 @@ const PersonalInfoSection = ({ personalInfo, onUpdate, isActive, onSelect }) => 
 
   const watchedValues = watch();
 
+  // Reset form when personalInfo prop changes
+  useEffect(() => {
+    if (personalInfo) {
+      reset(personalInfo);
+    }
+  }, [personalInfo, reset]);
+
   // Handle form changes and auto-update
   const handleFieldChange = async (fieldName, value) => {
     setValue(fieldName, value);
     
-    // Trigger validation for the field
-    await trigger(fieldName);
-    
-    // Update the CV data
+    // Update the CV data immediately for real-time preview
     const updatedInfo = {
       ...personalInfo,
       [fieldName]: value
     };
     onUpdate(updatedInfo);
+    
+    // Trigger validation for the field (async, doesn't block preview update)
+    trigger(fieldName);
   };
 
   // Handle photo upload
@@ -75,9 +80,22 @@ const PersonalInfoSection = ({ personalInfo, onUpdate, isActive, onSelect }) => 
 
       // Update personal info with new photo URL
       handleFieldChange('photoURL', result.url);
+      
+      // Clear the file input
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
     } catch (error) {
       console.error('Error uploading photo:', error);
-      alert(`Failed to upload photo: ${error.message}`);
+      
+      // Show user-friendly error message
+      const errorMessage = error.message || 'Failed to upload photo. Please try again.';
+      alert(errorMessage);
+      
+      // Clear the file input on error
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
     } finally {
       setIsUploading(false);
       setUploadProgress(0);
@@ -124,14 +142,19 @@ const PersonalInfoSection = ({ personalInfo, onUpdate, isActive, onSelect }) => 
                     src={personalInfo.photoURL} 
                     alt="Profile" 
                     className="profile-photo"
+                    onError={(e) => {
+                      e.target.style.display = 'none';
+                      e.target.nextSibling.style.display = 'flex';
+                    }}
                   />
-                ) : (
-                  <div className="photo-placeholder">
-                    <svg width="48" height="48" viewBox="0 0 48 48">
-                      <path d="M24 4C13 4 4 13 4 24s9 20 20 20 20-9 20-20S35 4 24 4zm0 6c3.3 0 6 2.7 6 6s-2.7 6-6 6-6-2.7-6-6 2.7-6 6-6zm0 28c-5 0-9.4-2.5-12-6.3 0-4 8-6.2 12-6.2s12 2.2 12 6.2C33.4 35.5 29 38 24 38z" fill="currentColor"/>
-                    </svg>
-                  </div>
-                )}
+                ) : null}
+                
+                <div className={`photo-placeholder ${personalInfo?.photoURL ? 'hidden' : ''}`}>
+                  <svg width="48" height="48" viewBox="0 0 48 48">
+                    <path d="M24 4C13 4 4 13 4 24s9 20 20 20 20-9 20-20S35 4 24 4zm0 6c3.3 0 6 2.7 6 6s-2.7 6-6 6-6-2.7-6-6 2.7-6 6-6zm0 28c-5 0-9.4-2.5-12-6.3 0-4 8-6.2 12-6.2s12 2.2 12 6.2C33.4 35.5 29 38 24 38z" fill="currentColor"/>
+                  </svg>
+                  <span className="placeholder-text">Click to add photo</span>
+                </div>
                 
                 {isUploading && (
                   <div className="upload-overlay">
@@ -153,25 +176,28 @@ const PersonalInfoSection = ({ personalInfo, onUpdate, isActive, onSelect }) => 
                   onClick={triggerFileInput}
                   disabled={isUploading}
                 >
-                  {personalInfo?.photoURL ? 'Change Photo' : 'Upload Photo'}
+                  {isUploading ? 'Uploading...' : (personalInfo?.photoURL ? 'Change Photo' : 'Upload Photo')}
                 </button>
                 
-                {personalInfo?.photoURL && (
+                {personalInfo?.photoURL && !isUploading && (
                   <button
                     type="button"
                     className="btn btn-outline btn-sm"
                     onClick={handlePhotoRemove}
-                    disabled={isUploading}
                   >
                     Remove
                   </button>
                 )}
               </div>
               
+              <div className="photo-help-text">
+                <small>Supported formats: JPG, PNG, WebP. Max size: 5MB</small>
+              </div>
+              
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/jpg,image/png,image/webp"
                 onChange={handlePhotoUpload}
                 className="hidden-file-input"
                 disabled={isUploading}

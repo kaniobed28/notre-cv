@@ -5,6 +5,7 @@ import {
   prepareDataForFirestore 
 } from '../types';
 import { validateCV, getValidationSummary } from '../utils/dataValidation';
+import { offlineService } from './offlineService';
 
 // Auto-save configuration
 const AUTO_SAVE_CONFIG = {
@@ -30,12 +31,9 @@ class CVService {
         userId
       });
 
-      // Validate CV data
-      const validation = getValidationSummary(validateCV(newCV));
-      if (!validation.isValid) {
-        throw new Error(`Validation failed: ${validation.summary}`);
-      }
-
+      // Skip validation for new CV creation - validation will happen during editing
+      // This allows users to create CVs with empty personal info and fill it later
+      
       // Prepare data for Firestore
       const firestoreData = prepareDataForFirestore(newCV);
 
@@ -55,6 +53,12 @@ class CVService {
   // Get single CV
   async getCV(userId, cvId) {
     try {
+      // Check for offline data first
+      const offlineCV = offlineService.getOfflineCV(userId, cvId);
+      if (offlineCV) {
+        return offlineCV;
+      }
+
       const cvData = await firestoreService.cvs.get(userId, cvId);
       
       if (!cvData) {
@@ -68,6 +72,15 @@ class CVService {
       });
     } catch (error) {
       console.error('Error getting CV:', error);
+      
+      // If network error, try offline data
+      if (error.message.includes('network') || error.message.includes('offline')) {
+        const offlineCV = offlineService.getOfflineCV(userId, cvId);
+        if (offlineCV) {
+          return offlineCV;
+        }
+      }
+      
       throw new Error(`Failed to get CV: ${error.message}`);
     }
   }
@@ -123,7 +136,8 @@ class CVService {
       const { 
         autoSave = false, 
         validate = true,
-        skipQueue = false 
+        skipQueue = false,
+        skipAutoSave = false
       } = options;
 
       if (autoSave && !skipQueue) {
@@ -145,6 +159,23 @@ class CVService {
         }
       }
 
+      // Check if online
+      if (!offlineService.getConnectionStatus().isOnline) {
+        // Save offline and queue for sync
+        const currentCV = await this.getCV(userId, cvId);
+        const updatedCV = { ...currentCV, ...updates };
+        
+        offlineService.saveOfflineCV(userId, cvId, updatedCV);
+        offlineService.addToSyncQueue({
+          type: 'UPDATE_CV',
+          userId,
+          cvId,
+          data: updates
+        });
+
+        return { success: true, cvId, offline: true };
+      }
+
       // Prepare data for Firestore
       const firestoreData = prepareDataForFirestore(updates);
 
@@ -154,6 +185,27 @@ class CVService {
       return { success: true, cvId };
     } catch (error) {
       console.error('Error updating CV:', error);
+      
+      // If network error and not already offline, try offline mode
+      if (error.message.includes('network') || error.message.includes('offline')) {
+        try {
+          const currentCV = await this.getCV(userId, cvId);
+          const updatedCV = { ...currentCV, ...updates };
+          
+          offlineService.saveOfflineCV(userId, cvId, updatedCV);
+          offlineService.addToSyncQueue({
+            type: 'UPDATE_CV',
+            userId,
+            cvId,
+            data: updates
+          });
+
+          return { success: true, cvId, offline: true };
+        } catch (offlineError) {
+          console.error('Offline save also failed:', offlineError);
+        }
+      }
+      
       throw new Error(`Failed to update CV: ${error.message}`);
     }
   }

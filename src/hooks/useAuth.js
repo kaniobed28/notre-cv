@@ -39,7 +39,7 @@ export const useAuthOperations = () => {
     }
   };
 
-  // Google sign in
+  // Google sign in/up (same method for both)
   const signInWithGoogle = async () => {
     try {
       setOperationLoading(true);
@@ -55,20 +55,9 @@ export const useAuthOperations = () => {
     }
   };
 
-  // Google sign up (same as sign in for Google)
+  // Google sign up (alias for sign in)
   const signUpWithGoogle = async () => {
-    try {
-      setOperationLoading(true);
-      setOperationError(null);
-      
-      const result = await auth.signInWithGoogle();
-      return result;
-    } catch (error) {
-      setOperationError(error.message);
-      throw error;
-    } finally {
-      setOperationLoading(false);
-    }
+    return signInWithGoogle();
   };
 
   // Enhanced password reset

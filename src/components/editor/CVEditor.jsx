@@ -10,6 +10,9 @@ import LoadingSpinner from '../common/LoadingSpinner';
 import ErrorBoundary from '../common/ErrorBoundary';
 import SectionManager from './SectionManager';
 import CVPreview from '../preview/CVPreview';
+import StylePanel from '../customization/StylePanel';
+import ExportButton from './ExportButton';
+import { useExport } from '../../hooks/useExport';
 
 const CVEditor = () => {
   const { cvId } = useParams();
@@ -19,6 +22,7 @@ const CVEditor = () => {
   const [activeSection, setActiveSection] = useState(null);
   const [previewMode, setPreviewMode] = useState('desktop'); // desktop, tablet, mobile
   const [showPreview, setShowPreview] = useState(true);
+  const [showStylePanel, setShowStylePanel] = useState(false);
   const [unsavedChanges, setUnsavedChanges] = useState(false);
 
   // Auto-save functionality
@@ -44,13 +48,16 @@ const CVEditor = () => {
     clearError();
   }, [clearError]);
 
-  // Handle CV updates
+  // Handle CV updates with immediate local state update for real-time preview
   const handleCVUpdate = async (updates) => {
     try {
       setUnsavedChanges(true);
+      
+      // The useCV hook now handles immediate local updates by default
       await updateCV(updates, { autoSave: true });
     } catch (error) {
       console.error('Error updating CV:', error);
+      // Error is already handled by the useCV hook
     }
   };
 
@@ -154,6 +161,17 @@ const CVEditor = () => {
   // Handle personal info update
   const handleUpdatePersonalInfo = (personalInfo) => {
     handleCVUpdate({ personalInfo });
+  };
+
+  // Handle template change
+  const handleTemplateChange = (newCV, warnings) => {
+    handleCVUpdate(newCV);
+    
+    // Show warnings if any
+    if (warnings) {
+      // You could show a toast notification here
+      console.warn('Template switch warnings:', warnings);
+    }
   };
 
   // Handle back to dashboard
@@ -297,6 +315,18 @@ const CVEditor = () => {
 
             <div className="toolbar-right">
               <div className="preview-controls">
+                <ExportButton cv={cv} />
+                
+                <button
+                  className={`preview-toggle ${showStylePanel ? 'active' : ''}`}
+                  onClick={() => setShowStylePanel(!showStylePanel)}
+                >
+                  <svg width="16" height="16" viewBox="0 0 16 16">
+                    <path d="M8 0a8 8 0 100 16A8 8 0 008 0zM5.5 4.5a2.5 2.5 0 015 0v.5a.5.5 0 01-1 0v-.5a1.5 1.5 0 00-3 0v.5a.5.5 0 01-1 0v-.5z" fill="currentColor"/>
+                  </svg>
+                  {showStylePanel ? 'Hide Styles' : 'Customize'}
+                </button>
+
                 <button
                   className={`preview-toggle ${showPreview ? 'active' : ''}`}
                   onClick={() => setShowPreview(!showPreview)}
@@ -343,7 +373,7 @@ const CVEditor = () => {
           </div>
 
           {/* Main Editor Content */}
-          <div className={`cv-editor-main ${showPreview ? 'with-preview' : 'full-width'}`}>
+          <div className={`cv-editor-main ${showPreview ? 'with-preview' : 'full-width'} ${showStylePanel ? 'with-style-panel' : ''}`}>
             {/* Editor Panel */}
             <div className="cv-editor-panel">
               <SectionManager
@@ -360,6 +390,19 @@ const CVEditor = () => {
               />
             </div>
 
+            {/* Style Panel */}
+            {showStylePanel && (
+              <div className="cv-style-panel">
+                <StylePanel
+                  cv={cv}
+                  onStyleUpdate={(styling) => handleCVUpdate({ styling })}
+                  onTemplateChange={handleTemplateChange}
+                  isOpen={showStylePanel}
+                  onToggle={() => setShowStylePanel(!showStylePanel)}
+                />
+              </div>
+            )}
+
             {/* Preview Panel */}
             {showPreview && (
               <div className="cv-preview-panel">
@@ -367,6 +410,7 @@ const CVEditor = () => {
                   cv={cv}
                   previewMode={previewMode}
                   activeSection={activeSection}
+                  key={cv?.id} // Force re-render when CV changes
                 />
               </div>
             )}

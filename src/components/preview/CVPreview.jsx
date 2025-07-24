@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { memo } from 'react';
 import TemplateRenderer from './TemplateRenderer';
 
-const CVPreview = ({ cv, previewMode = 'desktop', activeSection }) => {
+const CVPreview = memo(({ cv, previewMode = 'desktop', activeSection }) => {
   if (!cv) {
     return (
       <div className="cv-preview-container">
@@ -62,6 +62,6 @@ const CVPreview = ({ cv, previewMode = 'desktop', activeSection }) => {
       </div>
     </div>
   );
-};
+});
 
 export default CVPreview;
